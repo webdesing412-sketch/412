@@ -240,6 +240,8 @@ export function subscribeToEmpresaConfig(
           d.porcentajeAsesorDefault ??
             DEFAULT_EMPRESA_CONFIG.porcentajeAsesorDefault,
         ),
+        cloudinaryCloudName: String(d.cloudinaryCloudName ?? ''),
+        cloudinaryUploadPreset: String(d.cloudinaryUploadPreset ?? ''),
         testimonios: Array.isArray(d.testimonios)
           ? d.testimonios
           : DEFAULT_EMPRESA_CONFIG.testimonios,
@@ -275,6 +277,11 @@ export async function saveEmpresaConfig(
       mensajeWhatsappDefault: sanitizeString(config.mensajeWhatsappDefault, 300),
       porcentajeComisionDefault: Number(config.porcentajeComisionDefault),
       porcentajeAsesorDefault: Number(config.porcentajeAsesorDefault),
+      cloudinaryCloudName: sanitizeString(config.cloudinaryCloudName ?? '', 120),
+      cloudinaryUploadPreset: sanitizeString(
+        config.cloudinaryUploadPreset ?? '',
+        120,
+      ),
       testimonios: config.testimonios.slice(0, 6),
       updatedAt: serverTimestamp(),
     });

@@ -72,9 +72,17 @@ export function AdminLayout({
         <Link
           to={base}
           onClick={onNav}
-          className="text-base font-bold text-stone-900 truncate"
+          className="flex items-center gap-2 text-base font-bold text-stone-900 truncate"
         >
-          {config.nombreComercial}
+          {config.logoUrl && (
+            <img
+              src={config.logoUrl}
+              alt={config.nombreComercial}
+              referrerPolicy="no-referrer"
+              className="h-6 w-6 rounded object-cover shrink-0"
+            />
+          )}
+          <span className="truncate">{config.nombreComercial}</span>
         </Link>
       </div>
 

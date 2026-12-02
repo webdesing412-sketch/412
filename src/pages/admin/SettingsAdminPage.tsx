@@ -15,6 +15,7 @@ export function SettingsAdminPage() {
   const [form, setForm] = useState<EmpresaConfig>(config);
   const [saving, setSaving] = useState<boolean>(false);
   const [uploadingLogo, setUploadingLogo] = useState<boolean>(false);
+  const [logoError, setLogoError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -26,23 +27,33 @@ export function SettingsAdminPage() {
 
   const handleLogoUpload = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
     const err = validatePropertyImageFile(file);
     if (err) {
+      setLogoError(err);
       setErrorMsg(err);
       return;
     }
     setUploadingLogo(true);
+    setLogoError(null);
     setErrorMsg(null);
     try {
-      const url = await uploadCompanyLogo(file);
+      const url = await uploadCompanyLogo(file, {
+        cloudName: form.cloudinaryCloudName,
+        uploadPreset: form.cloudinaryUploadPreset,
+      });
       setForm((prev) => ({ ...prev, logoUrl: url }));
+      setFeedback(
+        'Logotipo subido correctamente. Haz clic en «Guardar configuración» abajo para publicarlo.',
+      );
     } catch (uploadErr: unknown) {
-      setErrorMsg(
+      const msg =
         uploadErr instanceof Error
           ? uploadErr.message
-          : 'No se pudo subir el logotipo.',
-      );
+          : 'No se pudo subir el logotipo.';
+      setLogoError(msg);
+      setErrorMsg(msg);
     } finally {
       setUploadingLogo(false);
     }
@@ -184,31 +195,62 @@ export function SettingsAdminPage() {
               </div>
             </div>
 
-            <div className="sm:col-span-2">
-              <label className="block text-xs font-medium text-stone-600 mb-1">
-                Logotipo (URL o carga a Firebase Storage)
+            <div className="sm:col-span-2 space-y-2">
+              <label className="block text-xs font-medium text-stone-600">
+                Logotipo (URL pública o carga a Firebase Storage)
               </label>
               <div className="flex flex-wrap items-center gap-3">
+                {form.logoUrl && (
+                  <img
+                    src={form.logoUrl}
+                    alt="Vista previa logotipo"
+                    referrerPolicy="no-referrer"
+                    className="h-10 w-10 rounded-lg object-cover border border-stone-200 bg-stone-50 shrink-0"
+                  />
+                )}
                 <input
                   type="url"
                   value={form.logoUrl}
-                  onChange={(e) =>
-                    setForm((p) => ({ ...p, logoUrl: e.target.value }))
-                  }
-                  placeholder="https://..."
+                  onChange={(e) => {
+                    setLogoError(null);
+                    setForm((p) => ({ ...p, logoUrl: e.target.value }));
+                  }}
+                  placeholder="https://... (pega el enlace directo de tu imagen)"
                   className="flex-1 min-w-[240px] px-3 py-2 text-sm bg-stone-50 border border-stone-200 rounded-lg"
                 />
-                <label className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-stone-700 bg-stone-100 border border-stone-200 rounded-lg cursor-pointer hover:bg-stone-200">
+                <label
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-stone-700 bg-stone-100 border border-stone-200 rounded-lg hover:bg-stone-200 ${
+                    uploadingLogo ? 'opacity-60 pointer-events-none' : 'cursor-pointer'
+                  }`}
+                >
                   <UploadCloud className="w-4 h-4" aria-hidden="true" />
                   <span>{uploadingLogo ? 'Subiendo...' : 'Subir logo'}</span>
                   <input
                     type="file"
                     accept="image/*"
+                    disabled={uploadingLogo}
                     onChange={(e) => void handleLogoUpload(e)}
                     className="hidden"
                   />
                 </label>
+                {form.logoUrl && (
+                  <button
+                    type="button"
+                    onClick={() => setForm((p) => ({ ...p, logoUrl: '' }))}
+                    className="px-3 py-2 text-xs font-medium text-stone-600 bg-white border border-stone-200 rounded-lg hover:bg-stone-50"
+                  >
+                    Quitar
+                  </button>
+                )}
               </div>
+              {logoError && (
+                <p className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg p-2.5">
+                  {logoError}
+                </p>
+              )}
+              <p className="text-[11px] text-stone-500">
+                Subir archivos requiere tener Firebase Storage activado y <code className="font-mono">storage.rules</code> publicado en Firebase Console. Si usas el plan gratuito sin Storage, pega directamente cualquier enlace HTTPS de tu logo.
+              </p>
             </div>
           </div>
         </section>
@@ -308,6 +350,57 @@ export function SettingsAdminPage() {
                   }))
                 }
                 className="w-full px-3 py-2 text-sm bg-stone-50 border border-stone-200 rounded-lg"
+              />
+            </div>
+          </div>
+        </section>
+
+        {/* Subida gratuita sin tarjeta (Cloudinary) */}
+        <section className="bg-white border border-stone-200 rounded-xl p-6 space-y-4">
+          <div>
+            <h2 className="text-base font-semibold text-stone-900">
+              Subida gratuita de fotos sin tarjeta (Cloudinary)
+            </h2>
+            <p className="text-xs text-stone-500 mt-1">
+              Opcional: si no deseas activar Firebase Storage (que solicita tarjeta), crea una cuenta gratuita sin tarjeta en{' '}
+              <span className="font-medium text-stone-700">cloudinary.com</span>, ve a{' '}
+              <em>Settings &gt; Upload &gt; Upload presets</em>, crea un preset en modo{' '}
+              <strong>Unsigned</strong> y pega los dos datos aquí. Luego podrás subir fotos desde tu celular o PC con un clic.
+            </p>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-medium text-stone-600 mb-1">
+                Cloud Name
+              </label>
+              <input
+                type="text"
+                value={form.cloudinaryCloudName}
+                onChange={(e) =>
+                  setForm((p) => ({
+                    ...p,
+                    cloudinaryCloudName: e.target.value,
+                  }))
+                }
+                placeholder="Ej. mi-inmobiliaria"
+                className="w-full px-3 py-2 text-sm font-mono bg-stone-50 border border-stone-200 rounded-lg"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-stone-600 mb-1">
+                Upload Preset (Unsigned)
+              </label>
+              <input
+                type="text"
+                value={form.cloudinaryUploadPreset}
+                onChange={(e) =>
+                  setForm((p) => ({
+                    ...p,
+                    cloudinaryUploadPreset: e.target.value,
+                  }))
+                }
+                placeholder="Ej. propiedades_web"
+                className="w-full px-3 py-2 text-sm font-mono bg-stone-50 border border-stone-200 rounded-lg"
               />
             </div>
           </div>

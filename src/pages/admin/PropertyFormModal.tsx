@@ -14,6 +14,7 @@ import {
   findDepartamentoCoords,
   TIPOS_INMUEBLE,
 } from '../../data/colombia';
+import { useEmpresaConfig } from '../../modules/config/ConfigContext';
 import {
   deleteStorageAsset,
   uploadPropertyMedia,
@@ -58,6 +59,7 @@ export function PropertyFormModal({
   onClose,
   onSave,
 }: PropertyFormModalProps) {
+  const { config } = useEmpresaConfig();
   const [codigo, setCodigo] = useState<string>('');
   const [titulo, setTitulo] = useState<string>('');
   const [tipoInmueble, setTipoInmueble] = useState<TipoInmueble>('Apartamento');
@@ -97,12 +99,16 @@ export function PropertyFormModal({
   const [destacada, setDestacada] = useState<boolean>(false);
 
   const [uploadPct, setUploadPct] = useState<number | null>(null);
+  const [manualPhotoUrl, setManualPhotoUrl] = useState<string>('');
+  const [mediaError, setMediaError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState<boolean>(false);
 
   useEffect(() => {
     if (!isOpen) return;
     setError(null);
+    setMediaError(null);
+    setManualPhotoUrl('');
     setUploadPct(null);
     if (editing) {
       setCodigo(editing.codigo);
@@ -181,11 +187,14 @@ export function PropertyFormModal({
     const files = e.target.files;
     if (!files || files.length === 0) return;
 
+    setMediaError(null);
     const targetFolder = editing?.id ?? codigo;
     for (const file of Array.from(files)) {
       const err = validatePropertyImageFile(file);
       if (err) {
+        setMediaError(err);
         setError(err);
+        e.target.value = '';
         return;
       }
       try {
@@ -194,6 +203,10 @@ export function PropertyFormModal({
           targetFolder,
           file,
           setUploadPct,
+          {
+            cloudName: config.cloudinaryCloudName,
+            uploadPreset: config.cloudinaryUploadPreset,
+          },
         );
         setImagenes((prev) => [
           ...prev,
@@ -205,11 +218,13 @@ export function PropertyFormModal({
           },
         ]);
       } catch (uploadErr: unknown) {
-        setError(
+        const msg =
           uploadErr instanceof Error
             ? uploadErr.message
-            : 'No se pudo subir la imagen.',
-        );
+            : 'No se pudo subir la imagen.';
+        setMediaError(msg);
+        setError(msg);
+        break;
       } finally {
         setUploadPct(null);
       }
@@ -217,28 +232,56 @@ export function PropertyFormModal({
     e.target.value = '';
   };
 
+  const handleAddPhotoByUrl = () => {
+    const clean = manualPhotoUrl.trim();
+    if (!clean) return;
+    if (!clean.startsWith('http://') && !clean.startsWith('https://')) {
+      setMediaError('Ingresa una URL válida que comience por https:// o http://.');
+      return;
+    }
+    setMediaError(null);
+    setImagenes((prev) => [
+      ...prev,
+      {
+        url: clean,
+        storagePath: '',
+        orden: prev.length,
+        principal: prev.length === 0,
+      },
+    ]);
+    setManualPhotoUrl('');
+  };
+
   const handleUploadVideo = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
     const err = validatePropertyVideoFile(file);
     if (err) {
+      setMediaError(err);
       setError(err);
       return;
     }
+    setMediaError(null);
     try {
       setUploadPct(0);
       const uploaded = await uploadPropertyMedia(
         editing?.id ?? codigo,
         file,
         setUploadPct,
+        {
+          cloudName: config.cloudinaryCloudName,
+          uploadPreset: config.cloudinaryUploadPreset,
+        },
       );
       setVideoUrl(uploaded.url);
     } catch (uploadErr: unknown) {
-      setError(
+      const msg =
         uploadErr instanceof Error
           ? uploadErr.message
-          : 'No se pudo subir el video.',
-      );
+          : 'No se pudo subir el video.';
+      setMediaError(msg);
+      setError(msg);
     } finally {
       setUploadPct(null);
     }
@@ -699,10 +742,10 @@ export function PropertyFormModal({
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <p className="text-sm font-semibold text-stone-900">
-                  Galería fotográfica (Firebase Storage)
+                  Galería fotográfica (URL directa o subida de archivo)
                 </p>
                 <p className="text-xs text-stone-500">
-                  Sube múltiples fotos, marca la principal y ordena su secuencia.
+                  Pega enlaces directos de tus fotos o súbelas con Cloudinary (gratis sin tarjeta) o Firebase Storage.
                 </p>
               </div>
               <div className="flex items-center gap-2">
@@ -734,6 +777,44 @@ export function PropertyFormModal({
                 Subiendo archivo a Storage: {uploadPct}%
               </div>
             )}
+
+            {mediaError && (
+              <div className="p-2.5 text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg">
+                {mediaError}
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+              <div className="flex items-center gap-2">
+                <input
+                  type="url"
+                  value={manualPhotoUrl}
+                  onChange={(e) => setManualPhotoUrl(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleAddPhotoByUrl();
+                    }
+                  }}
+                  placeholder="Pegar URL de imagen (https://...)"
+                  className="flex-1 px-3 py-1.5 text-xs bg-stone-50 border border-stone-200 rounded-lg"
+                />
+                <button
+                  type="button"
+                  onClick={handleAddPhotoByUrl}
+                  className="px-3 py-1.5 text-xs font-medium text-stone-800 bg-stone-100 border border-stone-200 rounded-lg hover:bg-stone-200 whitespace-nowrap"
+                >
+                  Agregar foto
+                </button>
+              </div>
+              <input
+                type="url"
+                value={videoUrl}
+                onChange={(e) => setVideoUrl(e.target.value)}
+                placeholder="URL de video opcional (YouTube o MP4)"
+                className="w-full px-3 py-1.5 text-xs bg-stone-50 border border-stone-200 rounded-lg"
+              />
+            </div>
 
             {imagenes.length > 0 && (
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">

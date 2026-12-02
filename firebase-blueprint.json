@@ -20,6 +20,8 @@
         "mensajeWhatsappDefault": { "type": "string", "minLength": 0, "maxLength": 300 },
         "porcentajeComisionDefault": { "type": "number" },
         "porcentajeAsesorDefault": { "type": "number" },
+        "cloudinaryCloudName": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "cloudinaryUploadPreset": { "type": "string", "minLength": 0, "maxLength": 120 },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["nombreComercial", "colorPrimario", "colorSecundario", "updatedAt"]

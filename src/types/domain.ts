@@ -84,6 +84,8 @@ export interface EmpresaConfig {
   mensajeWhatsappDefault: string;
   porcentajeComisionDefault: number;
   porcentajeAsesorDefault: number;
+  cloudinaryCloudName: string;
+  cloudinaryUploadPreset: string;
   testimonios: TestimonioItem[];
   updatedAt?: Timestamp;
 }

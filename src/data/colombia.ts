@@ -239,6 +239,8 @@ export const DEFAULT_EMPRESA_CONFIG: EmpresaConfig = {
     'Hola, estoy interesado en la propiedad con código {codigo}. Quisiera recibir más información.',
   porcentajeComisionDefault: 3,
   porcentajeAsesorDefault: 50,
+  cloudinaryCloudName: '',
+  cloudinaryUploadPreset: '',
   testimonios: [
     {
       nombre: 'Camila Restrepo',

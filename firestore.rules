@@ -78,6 +78,7 @@ service cloud.firestore {
           'telefono', 'whatsapp', 'correoContacto', 'direccionOficina', 'redesSociales',
           'textoPresentacion', 'politicaPrivacidad', 'terminosCondiciones',
           'mensajeWhatsappDefault', 'porcentajeComisionDefault', 'porcentajeAsesorDefault',
+          'cloudinaryCloudName', 'cloudinaryUploadPreset',
           'testimonios', 'updatedAt'
         ])
         && data.nombreComercial is string && data.nombreComercial.size() >= 2 && data.nombreComercial.size() <= 100
@@ -93,6 +94,8 @@ service cloud.firestore {
         && (!('politicaPrivacidad' in data) || (data.politicaPrivacidad is string && data.politicaPrivacidad.size() <= 4000))
         && (!('terminosCondiciones' in data) || (data.terminosCondiciones is string && data.terminosCondiciones.size() <= 4000))
         && (!('mensajeWhatsappDefault' in data) || (data.mensajeWhatsappDefault is string && data.mensajeWhatsappDefault.size() <= 300))
+        && (!('cloudinaryCloudName' in data) || (data.cloudinaryCloudName is string && data.cloudinaryCloudName.size() <= 120))
+        && (!('cloudinaryUploadPreset' in data) || (data.cloudinaryUploadPreset is string && data.cloudinaryUploadPreset.size() <= 120))
         && (!('testimonios' in data) || (data.testimonios is list && data.testimonios.size() <= 6))
         && data.updatedAt is timestamp;
     }
