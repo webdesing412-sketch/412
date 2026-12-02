@@ -1,0 +1,558 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // Global Hardened Primitives & RBAC Helpers
+    // =========================================================================
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function userDocPath(uid) {
+      return /databases/$(database)/documents/users/$(uid);
+    }
+
+    function hasUserDoc(uid) {
+      return exists(userDocPath(uid));
+    }
+
+    function getUserData(uid) {
+      return get(userDocPath(uid)).data;
+    }
+
+    function isBootstrapSuperAdmin() {
+      return isVerified() && request.auth.token.email == 'webdesing412@gmail.com';
+    }
+
+    function isSuperAdmin() {
+      return isVerified() && (
+        isBootstrapSuperAdmin()
+        || (hasUserDoc(request.auth.uid) && getUserData(request.auth.uid).rol == 'superadmin' && getUserData(request.auth.uid).activo == true)
+      );
+    }
+
+    function isActiveAsesor() {
+      return isVerified()
+        && hasUserDoc(request.auth.uid)
+        && getUserData(request.auth.uid).rol == 'asesor'
+        && getUserData(request.auth.uid).activo == true;
+    }
+
+    function isStaff() {
+      return isSuperAdmin() || isActiveAsesor();
+    }
+
+    function isOwnerOrSuperAdmin(uid) {
+      return isVerified() && (request.auth.uid == uid || isSuperAdmin());
+    }
+
+    // =========================================================================
+    // Validation Blueprints
+    // =========================================================================
+    function isValidEmpresaConfig(data) {
+      return data.keys().hasAll(['nombreComercial', 'colorPrimario', 'colorSecundario', 'updatedAt'])
+        && data.keys().hasOnly([
+          'nombreComercial', 'eslogan', 'logoUrl', 'colorPrimario', 'colorSecundario',
+          'telefono', 'whatsapp', 'correoContacto', 'direccionOficina', 'redesSociales',
+          'textoPresentacion', 'politicaPrivacidad', 'terminosCondiciones',
+          'mensajeWhatsappDefault', 'porcentajeComisionDefault', 'porcentajeAsesorDefault',
+          'testimonios', 'updatedAt'
+        ])
+        && data.nombreComercial is string && data.nombreComercial.size() >= 2 && data.nombreComercial.size() <= 100
+        && data.colorPrimario is string && data.colorPrimario.size() >= 4 && data.colorPrimario.size() <= 20
+        && data.colorSecundario is string && data.colorSecundario.size() >= 4 && data.colorSecundario.size() <= 20
+        && (!('eslogan' in data) || (data.eslogan is string && data.eslogan.size() <= 180))
+        && (!('logoUrl' in data) || (data.logoUrl is string && data.logoUrl.size() <= 512))
+        && (!('telefono' in data) || (data.telefono is string && data.telefono.size() <= 40))
+        && (!('whatsapp' in data) || (data.whatsapp is string && data.whatsapp.size() <= 30))
+        && (!('correoContacto' in data) || (data.correoContacto is string && data.correoContacto.size() <= 150))
+        && (!('direccionOficina' in data) || (data.direccionOficina is string && data.direccionOficina.size() <= 200))
+        && (!('textoPresentacion' in data) || (data.textoPresentacion is string && data.textoPresentacion.size() <= 1200))
+        && (!('politicaPrivacidad' in data) || (data.politicaPrivacidad is string && data.politicaPrivacidad.size() <= 4000))
+        && (!('terminosCondiciones' in data) || (data.terminosCondiciones is string && data.terminosCondiciones.size() <= 4000))
+        && (!('mensajeWhatsappDefault' in data) || (data.mensajeWhatsappDefault is string && data.mensajeWhatsappDefault.size() <= 300))
+        && (!('testimonios' in data) || (data.testimonios is list && data.testimonios.size() <= 6))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserAccount(data) {
+      return data.keys().hasAll(['uid', 'email', 'nombre', 'rol', 'activo', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'nombre', 'rol', 'activo', 'telefono', 'ciudad', 'fotoUrl', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.nombre is string && data.nombre.size() >= 1 && data.nombre.size() <= 120
+        && data.rol in ['superadmin', 'asesor', 'visitante']
+        && data.activo is bool
+        && (!('telefono' in data) || (data.telefono is string && data.telefono.size() <= 30))
+        && (!('ciudad' in data) || (data.ciudad is string && data.ciudad.size() <= 80))
+        && (!('fotoUrl' in data) || (data.fotoUrl is string && data.fotoUrl.size() <= 512))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAsesorPublico(data) {
+      return data.keys().hasAll(['uid', 'nombre', 'activo', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'nombre', 'cargo', 'ciudad', 'whatsapp', 'fotoUrl', 'activo', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.nombre is string && data.nombre.size() >= 2 && data.nombre.size() <= 120
+        && (!('cargo' in data) || (data.cargo is string && data.cargo.size() <= 80))
+        && (!('ciudad' in data) || (data.ciudad is string && data.ciudad.size() <= 80))
+        && (!('whatsapp' in data) || (data.whatsapp is string && data.whatsapp.size() <= 30))
+        && (!('fotoUrl' in data) || (data.fotoUrl is string && data.fotoUrl.size() <= 512))
+        && data.activo is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPropiedad(data) {
+      return data.keys().hasAll([
+          'codigo', 'slug', 'titulo', 'tipoInmueble', 'operacion', 'precio',
+          'departamento', 'municipio', 'barrio', 'ubicacionPrivada',
+          'asesorId', 'estadoComercial', 'publicada', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'codigo', 'slug', 'titulo', 'tipoInmueble', 'operacion', 'precio',
+          'departamento', 'municipio', 'barrio', 'direccion', 'ubicacionPrivada',
+          'latitud', 'longitud', 'areaConstruida', 'areaTerreno',
+          'habitaciones', 'banos', 'parqueaderos', 'estrato', 'antiguedad',
+          'administracion', 'descripcion', 'caracteristicas', 'imagenes',
+          'videoUrl', 'asesorId', 'asesorNombre', 'asesorWhatsapp',
+          'propietarioId', 'fechaCaptacion', 'estadoComercial', 'publicada',
+          'destacada', 'esDemo', 'createdAt', 'updatedAt'
+        ])
+        && data.codigo is string && data.codigo.size() >= 3 && data.codigo.size() <= 24
+        && data.slug is string && data.slug.size() >= 3 && data.slug.size() <= 160
+        && data.titulo is string && data.titulo.size() >= 4 && data.titulo.size() <= 160
+        && data.tipoInmueble in ['Apartamento', 'Casa', 'Casa Campestre', 'Penthouse', 'Oficina', 'Local', 'Lote', 'Finca', 'Bodega']
+        && data.operacion in ['venta', 'arriendo']
+        && (data.precio is int || data.precio is float) && data.precio > 0
+        && data.departamento is string && data.departamento.size() >= 2 && data.departamento.size() <= 80
+        && data.municipio is string && data.municipio.size() >= 2 && data.municipio.size() <= 80
+        && data.barrio is string && data.barrio.size() >= 1 && data.barrio.size() <= 100
+        && (!('direccion' in data) || (data.direccion is string && data.direccion.size() <= 200))
+        && data.ubicacionPrivada is bool
+        && isValidId(data.asesorId)
+        && data.estadoComercial in ['disponible', 'reservado', 'vendido', 'arrendado', 'suspendido']
+        && data.publicada is bool
+        && (!('caracteristicas' in data) || (data.caracteristicas is list && data.caracteristicas.size() <= 25))
+        && (!('imagenes' in data) || (data.imagenes is list && data.imagenes.size() <= 20))
+        && (!('descripcion' in data) || (data.descripcion is string && data.descripcion.size() <= 3000))
+        && (!('videoUrl' in data) || (data.videoUrl is string && data.videoUrl.size() <= 512))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPropietario(data) {
+      return data.keys().hasAll(['nombreCompleto', 'telefono', 'asesorId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['nombreCompleto', 'documento', 'telefono', 'email', 'ciudad', 'observaciones', 'asesorId', 'esDemo', 'createdAt', 'updatedAt'])
+        && data.nombreCompleto is string && data.nombreCompleto.size() >= 2 && data.nombreCompleto.size() <= 120
+        && data.telefono is string && data.telefono.size() >= 5 && data.telefono.size() <= 30
+        && (!('documento' in data) || (data.documento is string && data.documento.size() <= 40))
+        && (!('email' in data) || (data.email is string && data.email.size() <= 254))
+        && (!('ciudad' in data) || (data.ciudad is string && data.ciudad.size() <= 80))
+        && (!('observaciones' in data) || (data.observaciones is string && data.observaciones.size() <= 1000))
+        && isValidId(data.asesorId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidClienteCRM(data) {
+      return data.keys().hasAll(['nombreCompleto', 'telefono', 'tipoCliente', 'operacionDeseada', 'asesorId', 'estado', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'nombreCompleto', 'telefono', 'email', 'ciudad', 'tipoCliente',
+          'propiedadId', 'propiedadCodigo', 'presupuesto', 'operacionDeseada',
+          'asesorId', 'fuente', 'estado', 'observaciones', 'historial',
+          'esDemo', 'createdAt', 'updatedAt'
+        ])
+        && data.nombreCompleto is string && data.nombreCompleto.size() >= 2 && data.nombreCompleto.size() <= 120
+        && data.telefono is string && data.telefono.size() >= 5 && data.telefono.size() <= 30
+        && (!('email' in data) || (data.email is string && data.email.size() <= 254))
+        && (!('ciudad' in data) || (data.ciudad is string && data.ciudad.size() <= 80))
+        && data.tipoCliente in ['Comprador', 'Arrendatario', 'Inversionista', 'Propietario']
+        && data.operacionDeseada in ['venta', 'arriendo']
+        && isValidId(data.asesorId)
+        && data.estado in ['nuevo', 'contactado', 'interesado', 'visita_programada', 'en_negociacion', 'cerrado', 'descartado']
+        && (!('observaciones' in data) || (data.observaciones is string && data.observaciones.size() <= 1500))
+        && (!('historial' in data) || (data.historial is list && data.historial.size() <= 50))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidConsultaPublica(data) {
+      return data.keys().hasAll(['tipoSolicitud', 'nombreCompleto', 'telefono', 'asesorId', 'aceptoPoliticaDatos', 'procesada', 'createdAt'])
+        && data.keys().hasOnly([
+          'tipoSolicitud', 'nombreCompleto', 'telefono', 'email', 'ciudad',
+          'propiedadId', 'propiedadCodigo', 'asesorId', 'fechaPreferida',
+          'horaPreferida', 'mensaje', 'aceptoPoliticaDatos', 'procesada', 'createdAt'
+        ])
+        && data.tipoSolicitud in ['informacion', 'visita', 'vender_propiedad']
+        && data.nombreCompleto is string && data.nombreCompleto.size() >= 2 && data.nombreCompleto.size() <= 120
+        && data.telefono is string && data.telefono.size() >= 6 && data.telefono.size() <= 30
+        && (!('email' in data) || (data.email is string && data.email.size() <= 254))
+        && (!('ciudad' in data) || (data.ciudad is string && data.ciudad.size() <= 80))
+        && (!('propiedadId' in data) || (data.propiedadId is string && data.propiedadId.size() <= 128))
+        && (!('propiedadCodigo' in data) || (data.propiedadCodigo is string && data.propiedadCodigo.size() <= 32))
+        && isValidId(data.asesorId)
+        && (!('mensaje' in data) || (data.mensaje is string && data.mensaje.size() <= 1000))
+        && data.aceptoPoliticaDatos == true
+        && data.procesada == false
+        && data.createdAt is timestamp;
+    }
+
+    function isValidVisita(data) {
+      return data.keys().hasAll(['propiedadId', 'propiedadTitulo', 'clienteNombre', 'asesorId', 'fecha', 'hora', 'estado', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'propiedadId', 'propiedadTitulo', 'clienteId', 'clienteNombre',
+          'asesorId', 'fecha', 'hora', 'direccion', 'estado',
+          'observaciones', 'resultado', 'esDemo', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.propiedadId)
+        && data.propiedadTitulo is string && data.propiedadTitulo.size() >= 1 && data.propiedadTitulo.size() <= 160
+        && data.clienteNombre is string && data.clienteNombre.size() >= 2 && data.clienteNombre.size() <= 120
+        && isValidId(data.asesorId)
+        && data.fecha is string && data.fecha.size() >= 8 && data.fecha.size() <= 20
+        && data.hora is string && data.hora.size() >= 4 && data.hora.size() <= 16
+        && (!('direccion' in data) || (data.direccion is string && data.direccion.size() <= 200))
+        && data.estado in ['programada', 'confirmada', 'reprogramada', 'realizada', 'cancelada']
+        && (!('observaciones' in data) || (data.observaciones is string && data.observaciones.size() <= 1000))
+        && (!('resultado' in data) || (data.resultado is string && data.resultado.size() <= 500))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNegociacion(data) {
+      return data.keys().hasAll(['propiedadId', 'propiedadCodigo', 'propiedadTitulo', 'clienteNombre', 'asesorId', 'operacion', 'valorOferta', 'etapa', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'propiedadId', 'propiedadCodigo', 'propiedadTitulo', 'clienteNombre',
+          'asesorId', 'operacion', 'valorOferta', 'etapa', 'observaciones',
+          'esDemo', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.propiedadId)
+        && data.propiedadCodigo is string && data.propiedadCodigo.size() >= 1 && data.propiedadCodigo.size() <= 32
+        && data.propiedadTitulo is string && data.propiedadTitulo.size() >= 1 && data.propiedadTitulo.size() <= 160
+        && data.clienteNombre is string && data.clienteNombre.size() >= 2 && data.clienteNombre.size() <= 120
+        && isValidId(data.asesorId)
+        && data.operacion in ['venta', 'arriendo']
+        && (data.valorOferta is int || data.valorOferta is float) && data.valorOferta > 0
+        && data.etapa in ['oferta', 'revision_documentos', 'promesa_compraventa', 'escrituracion', 'cerrada', 'cancelada']
+        && (!('observaciones' in data) || (data.observaciones is string && data.observaciones.size() <= 1000))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidComision(data) {
+      return data.keys().hasAll([
+          'propiedadId', 'propiedadCodigo', 'asesorId', 'asesorNombre',
+          'operacion', 'valorNegocio', 'porcentajeComision', 'valorTotalComision',
+          'porcentajeAsesor', 'valorAsesor', 'valorInmobiliaria',
+          'fechaCierre', 'estadoLiquidacion', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'propiedadId', 'propiedadCodigo', 'asesorId', 'asesorNombre',
+          'operacion', 'valorNegocio', 'porcentajeComision', 'valorTotalComision',
+          'porcentajeAsesor', 'valorAsesor', 'valorInmobiliaria',
+          'fechaCierre', 'estadoLiquidacion', 'observaciones', 'esDemo',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.propiedadId)
+        && isValidId(data.asesorId)
+        && data.operacion in ['venta', 'arriendo']
+        && (data.valorNegocio is int || data.valorNegocio is float) && data.valorNegocio > 0
+        && (data.porcentajeComision is int || data.porcentajeComision is float) && data.porcentajeComision >= 0 && data.porcentajeComision <= 100
+        && (data.valorTotalComision is int || data.valorTotalComision is float) && data.valorTotalComision >= 0
+        && (data.porcentajeAsesor is int || data.porcentajeAsesor is float) && data.porcentajeAsesor >= 0 && data.porcentajeAsesor <= 100
+        && (data.valorAsesor is int || data.valorAsesor is float) && data.valorAsesor >= 0
+        && (data.valorInmobiliaria is int || data.valorInmobiliaria is float) && data.valorInmobiliaria >= 0
+        && data.estadoLiquidacion in ['pendiente', 'aprobada', 'liquidada']
+        && (!('observaciones' in data) || (data.observaciones is string && data.observaciones.size() <= 600))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAuditoriaEvento(data) {
+      return data.keys().hasAll(['usuarioId', 'usuarioNombre', 'rol', 'accion', 'entidad', 'entidadId', 'detalle', 'createdAt'])
+        && data.keys().hasOnly(['usuarioId', 'usuarioNombre', 'rol', 'accion', 'entidad', 'entidadId', 'detalle', 'createdAt'])
+        && isValidId(data.usuarioId)
+        && data.usuarioId == request.auth.uid
+        && data.usuarioNombre is string && data.usuarioNombre.size() >= 1 && data.usuarioNombre.size() <= 120
+        && data.rol is string && data.rol.size() >= 1 && data.rol.size() <= 30
+        && data.accion is string && data.accion.size() >= 2 && data.accion.size() <= 80
+        && data.entidad is string && data.entidad.size() >= 2 && data.entidad.size() <= 60
+        && data.entidadId is string && data.entidadId.size() >= 1 && data.entidadId.size() <= 128
+        && data.detalle is string && data.detalle.size() >= 1 && data.detalle.size() <= 400
+        && data.createdAt is timestamp;
+    }
+
+    // =========================================================================
+    // /config/empresa
+    // =========================================================================
+    match /config/{docId} {
+      allow get: if isValidId(docId) && docId == 'empresa';
+      allow list: if false;
+      allow create, update: if isValidId(docId)
+        && docId == 'empresa'
+        && isSuperAdmin()
+        && isValidEmpresaConfig(incoming())
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // =========================================================================
+    // /users/{userId}
+    // =========================================================================
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwnerOrSuperAdmin(userId);
+      allow list: if isSuperAdmin();
+      allow create: if isValidId(userId)
+        && isVerified()
+        && isValidUserAccount(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isSuperAdmin()
+          || (
+            request.auth.uid == userId
+            && incoming().uid == userId
+            && incoming().activo == true
+            && (
+              (isBootstrapSuperAdmin() && incoming().rol == 'superadmin')
+              || (!isBootstrapSuperAdmin() && incoming().rol == 'visitante')
+            )
+          )
+        );
+      allow update: if isValidId(userId)
+        && isVerified()
+        && isValidUserAccount(incoming())
+        && (!('uid' in existing()) || incoming().uid == existing().uid)
+        && (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt)
+        && incoming().updatedAt == request.time
+        && (
+          isSuperAdmin()
+          || (
+            request.auth.uid == userId
+            && (!('rol' in existing()) || incoming().rol == existing().rol)
+            && (!('activo' in existing()) || incoming().activo == existing().activo)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['nombre', 'telefono', 'ciudad', 'fotoUrl', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(userId) && isSuperAdmin() && userId != request.auth.uid;
+    }
+
+    // =========================================================================
+    // /asesores_public/{asesorId}
+    // =========================================================================
+    match /asesores_public/{asesorId} {
+      allow get: if isValidId(asesorId);
+      allow list: if true;
+      allow create, update: if isValidId(asesorId)
+        && isVerified()
+        && isValidAsesorPublico(incoming())
+        && incoming().uid == asesorId
+        && incoming().updatedAt == request.time
+        && (
+          isSuperAdmin()
+          || (
+            isActiveAsesor()
+            && request.auth.uid == asesorId
+            && incoming().activo == true
+          )
+        );
+      allow delete: if isValidId(asesorId) && isSuperAdmin();
+    }
+
+    // =========================================================================
+    // /propiedades/{propiedadId}
+    // =========================================================================
+    match /propiedades/{propiedadId} {
+      allow get: if isValidId(propiedadId) && (
+        (existing().publicada == true && existing().estadoComercial == 'disponible')
+        || isSuperAdmin()
+        || (isActiveAsesor() && existing().asesorId == request.auth.uid)
+      );
+      allow list: if (
+        (existing().publicada == true && existing().estadoComercial == 'disponible')
+        || isSuperAdmin()
+        || (isActiveAsesor() && existing().asesorId == request.auth.uid)
+      );
+      allow create: if isValidId(propiedadId)
+        && isStaff()
+        && isValidPropiedad(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (isSuperAdmin() || incoming().asesorId == request.auth.uid);
+      allow update: if isValidId(propiedadId)
+        && isStaff()
+        && isValidPropiedad(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isSuperAdmin()
+          || (
+            isActiveAsesor()
+            && existing().asesorId == request.auth.uid
+            && incoming().asesorId == existing().asesorId
+          )
+        );
+      allow delete: if isValidId(propiedadId) && (
+        isSuperAdmin()
+        || (isActiveAsesor() && existing().asesorId == request.auth.uid)
+      );
+    }
+
+    // =========================================================================
+    // /propietarios/{propietarioId}
+    // =========================================================================
+    match /propietarios/{propietarioId} {
+      allow get: if isValidId(propietarioId) && (isSuperAdmin() || (isActiveAsesor() && existing().asesorId == request.auth.uid));
+      allow list: if isSuperAdmin() || (isActiveAsesor() && existing().asesorId == request.auth.uid);
+      allow create: if isValidId(propietarioId)
+        && isStaff()
+        && isValidPropietario(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (isSuperAdmin() || incoming().asesorId == request.auth.uid);
+      allow update: if isValidId(propietarioId)
+        && isStaff()
+        && isValidPropietario(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (isSuperAdmin() || (isActiveAsesor() && existing().asesorId == request.auth.uid && incoming().asesorId == existing().asesorId));
+      allow delete: if isValidId(propietarioId) && (isSuperAdmin() || (isActiveAsesor() && existing().asesorId == request.auth.uid));
+    }
+
+    // =========================================================================
+    // /clientes/{clienteId} (CRM)
+    // =========================================================================
+    match /clientes/{clienteId} {
+      allow get: if isValidId(clienteId) && (isSuperAdmin() || (isActiveAsesor() && existing().asesorId == request.auth.uid));
+      allow list: if isSuperAdmin() || (isActiveAsesor() && existing().asesorId == request.auth.uid);
+      allow create: if isValidId(clienteId)
+        && isStaff()
+        && isValidClienteCRM(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (isSuperAdmin() || incoming().asesorId == request.auth.uid);
+      allow update: if isValidId(clienteId)
+        && isStaff()
+        && isValidClienteCRM(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (isSuperAdmin() || (isActiveAsesor() && existing().asesorId == request.auth.uid && incoming().asesorId == existing().asesorId));
+      allow delete: if isValidId(clienteId) && (isSuperAdmin() || (isActiveAsesor() && existing().asesorId == request.auth.uid));
+    }
+
+    // =========================================================================
+    // /consultas_publicas/{consultaId}
+    // =========================================================================
+    match /consultas_publicas/{consultaId} {
+      allow get: if isValidId(consultaId) && (isSuperAdmin() || (isActiveAsesor() && existing().asesorId == request.auth.uid));
+      allow list: if isSuperAdmin() || (isActiveAsesor() && existing().asesorId == request.auth.uid);
+      allow create: if isValidId(consultaId)
+        && isValidConsultaPublica(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(consultaId)
+        && isStaff()
+        && incoming().diff(existing()).affectedKeys().hasOnly(['procesada'])
+        && incoming().procesada is bool
+        && (isSuperAdmin() || existing().asesorId == request.auth.uid);
+      allow delete: if isValidId(consultaId) && isSuperAdmin();
+    }
+
+    // =========================================================================
+    // /visitas/{visitaId}
+    // =========================================================================
+    match /visitas/{visitaId} {
+      allow get: if isValidId(visitaId) && (isSuperAdmin() || (isActiveAsesor() && existing().asesorId == request.auth.uid));
+      allow list: if isSuperAdmin() || (isActiveAsesor() && existing().asesorId == request.auth.uid);
+      allow create: if isValidId(visitaId)
+        && isStaff()
+        && isValidVisita(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (isSuperAdmin() || incoming().asesorId == request.auth.uid);
+      allow update: if isValidId(visitaId)
+        && isStaff()
+        && isValidVisita(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (isSuperAdmin() || (isActiveAsesor() && existing().asesorId == request.auth.uid && incoming().asesorId == existing().asesorId));
+      allow delete: if isValidId(visitaId) && (isSuperAdmin() || (isActiveAsesor() && existing().asesorId == request.auth.uid));
+    }
+
+    // =========================================================================
+    // /negociaciones/{negociacionId}
+    // =========================================================================
+    match /negociaciones/{negociacionId} {
+      allow get: if isValidId(negociacionId) && (isSuperAdmin() || (isActiveAsesor() && existing().asesorId == request.auth.uid));
+      allow list: if isSuperAdmin() || (isActiveAsesor() && existing().asesorId == request.auth.uid);
+      allow create: if isValidId(negociacionId)
+        && isStaff()
+        && isValidNegociacion(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (isSuperAdmin() || incoming().asesorId == request.auth.uid);
+      allow update: if isValidId(negociacionId)
+        && isStaff()
+        && isValidNegociacion(incoming())
+        && existing().etapa != 'cerrada'
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (isSuperAdmin() || (isActiveAsesor() && existing().asesorId == request.auth.uid && incoming().asesorId == existing().asesorId));
+      allow delete: if isValidId(negociacionId) && isSuperAdmin();
+    }
+
+    // =========================================================================
+    // /comisiones/{comisionId}
+    // =========================================================================
+    match /comisiones/{comisionId} {
+      allow get: if isValidId(comisionId) && (isSuperAdmin() || (isActiveAsesor() && existing().asesorId == request.auth.uid));
+      allow list: if isSuperAdmin() || (isActiveAsesor() && existing().asesorId == request.auth.uid);
+      allow create: if isValidId(comisionId)
+        && isSuperAdmin()
+        && isValidComision(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(comisionId)
+        && isSuperAdmin()
+        && isValidComision(incoming())
+        && existing().estadoLiquidacion != 'liquidada'
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(comisionId) && isSuperAdmin();
+    }
+
+    // =========================================================================
+    // /auditoria/{eventoId}
+    // =========================================================================
+    match /auditoria/{eventoId} {
+      allow get: if isValidId(eventoId) && isSuperAdmin();
+      allow list: if isSuperAdmin();
+      allow create: if isValidId(eventoId)
+        && isStaff()
+        && isValidAuditoriaEvento(incoming())
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Raíz & Patrimonio — Plataforma Inmobiliaria Nacional",
+  "description": "Plataforma inmobiliaria nacional en Colombia con portal público, buscador avanzado, mapas interactivos, CRM Kanban, calendario de visitas, comisiones y roles RBAC.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

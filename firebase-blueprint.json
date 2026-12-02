@@ -1,0 +1,299 @@
+{
+  "entities": {
+    "EmpresaConfig": {
+      "title": "EmpresaConfig",
+      "description": "Configuración corporativa, identidad visual y contenido editorial del portal inmobiliario.",
+      "type": "object",
+      "properties": {
+        "nombreComercial": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "eslogan": { "type": "string", "minLength": 0, "maxLength": 180 },
+        "logoUrl": { "type": "string", "minLength": 0, "maxLength": 512 },
+        "colorPrimario": { "type": "string", "minLength": 4, "maxLength": 20 },
+        "colorSecundario": { "type": "string", "minLength": 4, "maxLength": 20 },
+        "telefono": { "type": "string", "minLength": 0, "maxLength": 40 },
+        "whatsapp": { "type": "string", "minLength": 0, "maxLength": 30 },
+        "correoContacto": { "type": "string", "minLength": 0, "maxLength": 150 },
+        "direccionOficina": { "type": "string", "minLength": 0, "maxLength": 200 },
+        "textoPresentacion": { "type": "string", "minLength": 0, "maxLength": 1200 },
+        "politicaPrivacidad": { "type": "string", "minLength": 0, "maxLength": 4000 },
+        "terminosCondiciones": { "type": "string", "minLength": 0, "maxLength": 4000 },
+        "mensajeWhatsappDefault": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "porcentajeComisionDefault": { "type": "number" },
+        "porcentajeAsesorDefault": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["nombreComercial", "colorPrimario", "colorSecundario", "updatedAt"]
+    },
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Cuenta de usuario y rol RBAC privado.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "minLength": 3, "maxLength": 254 },
+        "nombre": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "rol": { "type": "string", "enum": ["superadmin", "asesor", "visitante"] },
+        "activo": { "type": "boolean" },
+        "telefono": { "type": "string", "minLength": 0, "maxLength": 30 },
+        "ciudad": { "type": "string", "minLength": 0, "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "nombre", "rol", "activo", "createdAt", "updatedAt"]
+    },
+    "AsesorPublico": {
+      "title": "AsesorPublico",
+      "description": "Ficha pública del asesor inmobiliario para contacto en propiedades.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "nombre": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "cargo": { "type": "string", "minLength": 0, "maxLength": 80 },
+        "ciudad": { "type": "string", "minLength": 0, "maxLength": 80 },
+        "whatsapp": { "type": "string", "minLength": 0, "maxLength": 30 },
+        "fotoUrl": { "type": "string", "minLength": 0, "maxLength": 512 },
+        "activo": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "nombre", "activo", "updatedAt"]
+    },
+    "Propiedad": {
+      "title": "Propiedad",
+      "description": "Inmueble publicado o administrado en el inventario nacional.",
+      "type": "object",
+      "properties": {
+        "codigo": { "type": "string", "minLength": 3, "maxLength": 24 },
+        "slug": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "titulo": { "type": "string", "minLength": 4, "maxLength": 160 },
+        "tipoInmueble": {
+          "type": "string",
+          "enum": ["Apartamento", "Casa", "Casa Campestre", "Penthouse", "Oficina", "Local", "Lote", "Finca", "Bodega"]
+        },
+        "operacion": { "type": "string", "enum": ["venta", "arriendo"] },
+        "precio": { "type": "number" },
+        "departamento": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "municipio": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "barrio": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "direccion": { "type": "string", "minLength": 0, "maxLength": 200 },
+        "ubicacionPrivada": { "type": "boolean" },
+        "latitud": { "type": "number" },
+        "longitud": { "type": "number" },
+        "areaConstruida": { "type": "number" },
+        "areaTerreno": { "type": "number" },
+        "habitaciones": { "type": "number" },
+        "banos": { "type": "number" },
+        "parqueaderos": { "type": "number" },
+        "estrato": { "type": "number" },
+        "antiguedad": { "type": "string", "minLength": 0, "maxLength": 60 },
+        "administracion": { "type": "number" },
+        "descripcion": { "type": "string", "minLength": 0, "maxLength": 3000 },
+        "videoUrl": { "type": "string", "minLength": 0, "maxLength": 512 },
+        "asesorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "asesorNombre": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "asesorWhatsapp": { "type": "string", "minLength": 0, "maxLength": 30 },
+        "propietarioId": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "fechaCaptacion": { "type": "string", "minLength": 0, "maxLength": 32 },
+        "estadoComercial": { "type": "string", "enum": ["disponible", "reservado", "vendido", "arrendado", "suspendido"] },
+        "publicada": { "type": "boolean" },
+        "destacada": { "type": "boolean" },
+        "esDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["codigo", "slug", "titulo", "tipoInmueble", "operacion", "precio", "departamento", "municipio", "barrio", "ubicacionPrivada", "asesorId", "estadoComercial", "publicada", "createdAt", "updatedAt"]
+    },
+    "Propietario": {
+      "title": "Propietario",
+      "description": "Propietario de inmuebles captados (PII restringida al asesor responsable o superadmin).",
+      "type": "object",
+      "properties": {
+        "nombreCompleto": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "documento": { "type": "string", "minLength": 0, "maxLength": 40 },
+        "telefono": { "type": "string", "minLength": 5, "maxLength": 30 },
+        "email": { "type": "string", "minLength": 0, "maxLength": 254 },
+        "ciudad": { "type": "string", "minLength": 0, "maxLength": 80 },
+        "observaciones": { "type": "string", "minLength": 0, "maxLength": 1000 },
+        "asesorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "esDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["nombreCompleto", "telefono", "asesorId", "createdAt", "updatedAt"]
+    },
+    "ClienteCRM": {
+      "title": "ClienteCRM",
+      "description": "Cliente potencial o activo en el embudo CRM inmobiliario.",
+      "type": "object",
+      "properties": {
+        "nombreCompleto": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "telefono": { "type": "string", "minLength": 5, "maxLength": 30 },
+        "email": { "type": "string", "minLength": 0, "maxLength": 254 },
+        "ciudad": { "type": "string", "minLength": 0, "maxLength": 80 },
+        "tipoCliente": { "type": "string", "enum": ["Comprador", "Arrendatario", "Inversionista", "Propietario"] },
+        "propiedadId": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "propiedadCodigo": { "type": "string", "minLength": 0, "maxLength": 32 },
+        "presupuesto": { "type": "number" },
+        "operacionDeseada": { "type": "string", "enum": ["venta", "arriendo"] },
+        "asesorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fuente": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "estado": { "type": "string", "enum": ["nuevo", "contactado", "interesado", "visita_programada", "en_negociacion", "cerrado", "descartado"] },
+        "observaciones": { "type": "string", "minLength": 0, "maxLength": 1500 },
+        "esDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["nombreCompleto", "telefono", "tipoCliente", "operacionDeseada", "asesorId", "estado", "createdAt", "updatedAt"]
+    },
+    "ConsultaPublica": {
+      "title": "ConsultaPublica",
+      "description": "Solicitud enviada por un visitante público desde el portal para contacto o visita.",
+      "type": "object",
+      "properties": {
+        "tipoSolicitud": { "type": "string", "enum": ["informacion", "visita", "vender_propiedad"] },
+        "nombreCompleto": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "telefono": { "type": "string", "minLength": 6, "maxLength": 30 },
+        "email": { "type": "string", "minLength": 0, "maxLength": 254 },
+        "ciudad": { "type": "string", "minLength": 0, "maxLength": 80 },
+        "propiedadId": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "propiedadCodigo": { "type": "string", "minLength": 0, "maxLength": 32 },
+        "asesorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fechaPreferida": { "type": "string", "minLength": 0, "maxLength": 32 },
+        "horaPreferida": { "type": "string", "minLength": 0, "maxLength": 16 },
+        "mensaje": { "type": "string", "minLength": 0, "maxLength": 1000 },
+        "aceptoPoliticaDatos": { "type": "boolean" },
+        "procesada": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["tipoSolicitud", "nombreCompleto", "telefono", "asesorId", "aceptoPoliticaDatos", "procesada", "createdAt"]
+    },
+    "Visita": {
+      "title": "Visita",
+      "description": "Visita programada a un inmueble con cliente y asesor.",
+      "type": "object",
+      "properties": {
+        "propiedadId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "propiedadTitulo": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "clienteId": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "clienteNombre": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "asesorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fecha": { "type": "string", "minLength": 8, "maxLength": 20 },
+        "hora": { "type": "string", "minLength": 4, "maxLength": 16 },
+        "direccion": { "type": "string", "minLength": 0, "maxLength": 200 },
+        "estado": { "type": "string", "enum": ["programada", "confirmada", "reprogramada", "realizada", "cancelada"] },
+        "observaciones": { "type": "string", "minLength": 0, "maxLength": 1000 },
+        "resultado": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "esDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["propiedadId", "propiedadTitulo", "clienteNombre", "asesorId", "fecha", "hora", "estado", "createdAt", "updatedAt"]
+    },
+    "Negociacion": {
+      "title": "Negociacion",
+      "description": "Proceso comercial de cierre entre cliente y propiedad.",
+      "type": "object",
+      "properties": {
+        "propiedadId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "propiedadCodigo": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "propiedadTitulo": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "clienteNombre": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "asesorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "operacion": { "type": "string", "enum": ["venta", "arriendo"] },
+        "valorOferta": { "type": "number" },
+        "etapa": { "type": "string", "enum": ["oferta", "revision_documentos", "promesa_compraventa", "escrituracion", "cerrada", "cancelada"] },
+        "observaciones": { "type": "string", "minLength": 0, "maxLength": 1000 },
+        "esDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["propiedadId", "propiedadCodigo", "propiedadTitulo", "clienteNombre", "asesorId", "operacion", "valorOferta", "etapa", "createdAt", "updatedAt"]
+    },
+    "Comision": {
+      "title": "Comision",
+      "description": "Registro financiero de comisión por cierre inmobiliario.",
+      "type": "object",
+      "properties": {
+        "propiedadId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "propiedadCodigo": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "asesorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "asesorNombre": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "operacion": { "type": "string", "enum": ["venta", "arriendo"] },
+        "valorNegocio": { "type": "number" },
+        "porcentajeComision": { "type": "number" },
+        "valorTotalComision": { "type": "number" },
+        "porcentajeAsesor": { "type": "number" },
+        "valorAsesor": { "type": "number" },
+        "valorInmobiliaria": { "type": "number" },
+        "fechaCierre": { "type": "string", "minLength": 4, "maxLength": 32 },
+        "estadoLiquidacion": { "type": "string", "enum": ["pendiente", "aprobada", "liquidada"] },
+        "observaciones": { "type": "string", "minLength": 0, "maxLength": 600 },
+        "esDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["propiedadId", "propiedadCodigo", "asesorId", "asesorNombre", "operacion", "valorNegocio", "porcentajeComision", "valorTotalComision", "porcentajeAsesor", "valorAsesor", "valorInmobiliaria", "fechaCierre", "estadoLiquidacion", "createdAt", "updatedAt"]
+    },
+    "AuditoriaEvento": {
+      "title": "AuditoriaEvento",
+      "description": "Bitácora inmutable de acciones críticas en el sistema.",
+      "type": "object",
+      "properties": {
+        "usuarioId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "usuarioNombre": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "rol": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "accion": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "entidad": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "entidadId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "detalle": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["usuarioId", "usuarioNombre", "rol", "accion", "entidad", "entidadId", "detalle", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/config/{docId}": {
+      "schema": { "$ref": "#/entities/EmpresaConfig" },
+      "description": "Configuración corporativa nacional en /config/empresa."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Cuentas RBAC y roles (superadmin, asesor, visitante)."
+    },
+    "/asesores_public/{asesorId}": {
+      "schema": { "$ref": "#/entities/AsesorPublico" },
+      "description": "Perfiles públicos de asesores activos para fichas inmobiliarias."
+    },
+    "/propiedades/{propiedadId}": {
+      "schema": { "$ref": "#/entities/Propiedad" },
+      "description": "Inventario nacional de inmuebles."
+    },
+    "/propietarios/{propietarioId}": {
+      "schema": { "$ref": "#/entities/Propietario" },
+      "description": "Propietarios captados con PII restringida."
+    },
+    "/clientes/{clienteId}": {
+      "schema": { "$ref": "#/entities/ClienteCRM" },
+      "description": "CRM de clientes compradores, arrendatarios e inversionistas."
+    },
+    "/consultas_publicas/{consultaId}": {
+      "schema": { "$ref": "#/entities/ConsultaPublica" },
+      "description": "Bandeja de solicitudes públicas de información o visitas."
+    },
+    "/visitas/{visitaId}": {
+      "schema": { "$ref": "#/entities/Visita" },
+      "description": "Calendario de visitas inmobiliarias."
+    },
+    "/negociaciones/{negociacionId}": {
+      "schema": { "$ref": "#/entities/Negociacion" },
+      "description": "Negociaciones comerciales vinculadas a inmuebles."
+    },
+    "/comisiones/{comisionId}": {
+      "schema": { "$ref": "#/entities/Comision" },
+      "description": "Liquidación y cálculo de comisiones inmobiliarias."
+    },
+    "/auditoria/{eventoId}": {
+      "schema": { "$ref": "#/entities/AuditoriaEvento" },
+      "description": "Registro de auditoría de eventos administrativos y comerciales."
+    }
+  }
+}
